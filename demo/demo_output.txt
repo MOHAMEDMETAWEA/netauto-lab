@@ -1,0 +1,128 @@
+$ netauto diff
+### r1: DRIFT
+--- r1 (running)
++++ r1 (desired)
+@@ -1,0 +2,3 @@
++interface GigabitEthernet0/0
++interface GigabitEthernet0/0 | description uplink to r2
++interface GigabitEthernet0/0 | ip address 10.1.12.1 255.255.255.252
+@@ -3,3 +6,3 @@
+-interface Loopback0 | description temp
+-interface Loopback0 | ip address 192.0.2.1 255.255.255.255
+-ip domain-name old.example.net
++interface Loopback0 | description router id
++interface Loopback0 | ip address 10.255.0.1 255.255.255.255
++ip domain-name lab.example.net
+@@ -7,2 +10,3 @@
+-line vty 0 4 | transport input telnet
+-ntp server 10.0.0.99
++line vty 0 4 | transport input ssh
++ntp server 10.0.0.1
++ntp server 10.0.0.2
+### r2: DRIFT
+--- r2 (running)
++++ r2 (desired)
+@@ -1,0 +2,3 @@
++interface GigabitEthernet0/0
++interface GigabitEthernet0/0 | description uplink to r1
++interface GigabitEthernet0/0 | ip address 10.1.12.2 255.255.255.252
+@@ -3,3 +6,3 @@
+-interface Loopback0 | description temp
+-interface Loopback0 | ip address 192.0.2.1 255.255.255.255
+-ip domain-name old.example.net
++interface Loopback0 | description router id
++interface Loopback0 | ip address 10.255.0.2 255.255.255.255
++ip domain-name lab.example.net
+@@ -7,2 +10,3 @@
+-line vty 0 4 | transport input telnet
+-ntp server 10.0.0.99
++line vty 0 4 | transport input ssh
++ntp server 10.0.0.1
++ntp server 10.0.0.2
+
+$ netauto audit
+### r1
+  [FAIL] SSH only on vty (must_have: pattern absent)
+  [FAIL] No telnet on vty (must_not_have: pattern present)
+  [FAIL] Two NTP servers (must_have: pattern absent)
+  [FAIL] No stale NTP server (must_not_have: pattern present)
+  [FAIL] Domain name set to lab (must_have: pattern absent)
+### r2
+  [FAIL] SSH only on vty (must_have: pattern absent)
+  [FAIL] No telnet on vty (must_not_have: pattern present)
+  [FAIL] Two NTP servers (must_have: pattern absent)
+  [FAIL] No stale NTP server (must_not_have: pattern present)
+  [FAIL] Domain name set to lab (must_have: pattern absent)
+
+10 failed check(s)
+
+$ netauto push -d r1   (dry run)
+r1: 11 command(s)
+  + ip domain-name lab.example.net
+  + ntp server 10.0.0.1
+  + ntp server 10.0.0.2
+  + interface Loopback0
+  + description router id
+  + ip address 10.255.0.1 255.255.255.255
+  + interface GigabitEthernet0/0
+  + description uplink to r2
+  + ip address 10.1.12.1 255.255.255.252
+  + line vty 0 4
+  + transport input ssh
+r1: dry run, nothing sent (use --apply)
+
+$ netauto push --apply --prune
+r1: 13 command(s)
+  + no ip domain-name old.example.net
+  + no ntp server 10.0.0.99
+  + ip domain-name lab.example.net
+  + ntp server 10.0.0.1
+  + ntp server 10.0.0.2
+  + interface Loopback0
+  + description router id
+  + ip address 10.255.0.1 255.255.255.255
+  + interface GigabitEthernet0/0
+  + description uplink to r2
+  + ip address 10.1.12.1 255.255.255.252
+  + line vty 0 4
+  + transport input ssh
+r1: applied and saved
+r2: 13 command(s)
+  + no ip domain-name old.example.net
+  + no ntp server 10.0.0.99
+  + ip domain-name lab.example.net
+  + ntp server 10.0.0.1
+  + ntp server 10.0.0.2
+  + interface Loopback0
+  + description router id
+  + ip address 10.255.0.2 255.255.255.255
+  + interface GigabitEthernet0/0
+  + description uplink to r1
+  + ip address 10.1.12.2 255.255.255.252
+  + line vty 0 4
+  + transport input ssh
+r2: applied and saved
+
+$ netauto diff
+### r1: in sync
+### r2: in sync
+
+$ netauto audit
+### r1
+  [PASS] SSH only on vty (must_have: pattern present)
+  [PASS] No telnet on vty (must_not_have: pattern absent)
+  [PASS] Two NTP servers (must_have: pattern present)
+  [PASS] No stale NTP server (must_not_have: pattern absent)
+  [PASS] Domain name set to lab (must_have: pattern present)
+### r2
+  [PASS] SSH only on vty (must_have: pattern present)
+  [PASS] No telnet on vty (must_not_have: pattern absent)
+  [PASS] Two NTP servers (must_have: pattern present)
+  [PASS] No stale NTP server (must_not_have: pattern absent)
+  [PASS] Domain name set to lab (must_have: pattern present)
+
+0 failed check(s)
+
+$ netauto backup
+saved backups/r1-20261130-143657.cfg
+saved backups/r2-20261130-143657.cfg

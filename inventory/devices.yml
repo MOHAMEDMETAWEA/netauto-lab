@@ -1,0 +1,21 @@
+# driver: mock  -> offline test double (default for the demo)
+# driver: netmiko -> real SSH device; also set host and username, and export NETAUTO_PASSWORD
+defaults:
+  platform: cisco_ios
+  driver: mock
+  vars:
+    domain: lab.example.net
+    ntp_servers: [10.0.0.1, 10.0.0.2]
+devices:
+  r1:
+    host: 192.0.2.11
+    vars:
+      interfaces:
+        - {name: Loopback0, description: "router id", ip: 10.255.0.1, mask: 255.255.255.255}
+        - {name: GigabitEthernet0/0, description: "uplink to r2", ip: 10.1.12.1, mask: 255.255.255.252}
+  r2:
+    host: 192.0.2.12
+    vars:
+      interfaces:
+        - {name: Loopback0, description: "router id", ip: 10.255.0.2, mask: 255.255.255.255}
+        - {name: GigabitEthernet0/0, description: "uplink to r1", ip: 10.1.12.2, mask: 255.255.255.252}

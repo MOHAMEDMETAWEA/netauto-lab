@@ -1,0 +1,14 @@
+hostname {{ name }}
+ip domain-name {{ domain }}
+{% for s in ntp_servers %}
+ntp server {{ s }}
+{% endfor %}
+{% for i in interfaces %}
+interface {{ i.name }}
+ description {{ i.description }}
+{% if i.ip is defined %}
+ ip address {{ i.ip }} {{ i.mask }}
+{% endif %}
+{% endfor %}
+line vty 0 4
+ transport input ssh

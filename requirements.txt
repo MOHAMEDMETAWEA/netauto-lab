@@ -1,0 +1,4 @@
+Jinja2>=3.0
+PyYAML>=5.4
+netmiko>=4.0
+pytest

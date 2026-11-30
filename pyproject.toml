@@ -1,0 +1,14 @@
+[project]
+name = "netauto-lab"
+version = "0.1.0"
+description = "Small network config automation tool: render, diff, audit, back up and push device configs, with a mock device for offline testing."
+requires-python = ">=3.9"
+dependencies = ["Jinja2>=3.0", "PyYAML>=5.4", "netmiko>=4.0"]
+[project.optional-dependencies]
+dev = ["pytest"]
+[project.scripts]
+netauto = "netauto.cli:main"
+[tool.setuptools]
+packages = ["netauto"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

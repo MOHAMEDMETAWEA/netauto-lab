@@ -1,0 +1,6 @@
+rules:
+  - {name: "SSH only on vty", type: must_have, pattern: '^ transport input ssh$'}
+  - {name: "No telnet on vty", type: must_not_have, pattern: '^ transport input telnet'}
+  - {name: "Two NTP servers", type: must_have, pattern: '^ntp server 10\.0\.0\.2$'}
+  - {name: "No stale NTP server", type: must_not_have, pattern: '^ntp server 10\.0\.0\.99$'}
+  - {name: "Domain name set to lab", type: must_have, pattern: '^ip domain-name lab\.example\.net$'}

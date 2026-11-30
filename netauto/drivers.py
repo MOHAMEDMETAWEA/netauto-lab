@@ -1,0 +1,133 @@
+"""Device drivers. MockDriver needs no network; NetmikoDriver talks SSH."""
+import os
+from pathlib import Path
+
+from . import configtools
+
+
+class BaseDriver:
+    def get_running_config(self):
+        raise NotImplementedError
+
+    def send_commands(self, commands):
+        raise NotImplementedError
+
+    def save(self):
+        pass
+
+    def close(self):
+        pass
+
+
+class MockDriver(BaseDriver):
+    """An in-memory IOS-like device whose state lives in a file, so CLI runs persist.
+
+    It understands only what this tool sends: top-level lines, "interface X"
+    style sections with indented children, and "no <line>". It is a test double,
+    not an IOS emulator.
+    """
+
+    BASELINE = (
+        "hostname {name}\n"
+        "ip domain-name old.example.net\n"
+        "ntp server 10.0.0.99\n"
+        "interface Loopback0\n"
+        " description temp\n"
+        " ip address 192.0.2.1 255.255.255.255\n"
+        "line vty 0 4\n"
+        " transport input telnet\n"
+    )
+
+    def __init__(self, device, state_dir=".mock"):
+        self.device = device
+        self.path = Path(state_dir) / f"{device.name}.cfg"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if not self.path.exists():
+            self.path.write_text(self.BASELINE.format(name=device.name))
+        self.pairs = configtools.parse(self.path.read_text())
+
+    def get_running_config(self):
+        lines, last = [], None
+        for parent, line in self.pairs:
+            lines.append(line if not parent else " " + line)
+        return "\n".join(lines) + "\n"
+
+    def send_commands(self, commands):
+        parent = ""
+        for cmd in commands:
+            stripped = cmd.strip()
+            if not cmd.startswith(" ") and stripped.split()[0] in ("interface", "line", "router"):
+                parent = stripped
+                if ("", parent) not in self.pairs:
+                    self.pairs.append(("", parent))
+                continue
+            if stripped.startswith("no "):
+                target = stripped[3:]
+                self.pairs = [pl for pl in self.pairs
+                              if not (pl[0] == parent and pl[1] == target)]
+                continue
+            if stripped.startswith("exit"):
+                parent = ""
+                continue
+            if not parent:
+                # replace a singleton top-level setting with the same keyword(s)
+                key = " ".join(stripped.split()[:2]) if stripped.startswith(("ntp server", "ip domain-name")) else stripped.split()[0]
+                if stripped.startswith("ntp server"):
+                    key = stripped  # several NTP servers are allowed
+                if not stripped.startswith("ntp server"):
+                    self.pairs = [pl for pl in self.pairs
+                                  if not (pl[0] == "" and " ".join(pl[1].split()[:len(key.split())]) == key)]
+            else:
+                # one value per keyword inside a section (e.g. "description")
+                kw = configtools.keyword(stripped)
+                if kw in ("description", "transport", "ip address"):
+                    self.pairs = [pl for pl in self.pairs
+                                  if not (pl[0] == parent and configtools.keyword(pl[1]) == kw)]
+            if (parent, stripped) not in self.pairs:
+                self._insert(parent, stripped)
+
+    def _insert(self, parent, line):
+        if not parent:
+            self.pairs.append(("", line))
+            return
+        idx = max(i for i, pl in enumerate(self.pairs) if pl == ("", parent))
+        j = idx + 1
+        while j < len(self.pairs) and self.pairs[j][0] == parent:
+            j += 1
+        self.pairs.insert(j, (parent, line))
+
+    def save(self):
+        self.path.write_text(self.get_running_config())
+
+
+class NetmikoDriver(BaseDriver):
+    """Real devices over SSH. Password comes from the NETAUTO_PASSWORD env var."""
+
+    def __init__(self, device):
+        from netmiko import ConnectHandler  # imported lazily so tests need no SSH
+        password = os.environ.get("NETAUTO_PASSWORD")
+        if not password:
+            raise RuntimeError("set NETAUTO_PASSWORD to connect with the netmiko driver")
+        self.conn = ConnectHandler(
+            device_type=device.platform, host=device.host,
+            username=device.username, password=password)
+
+    def get_running_config(self):
+        return self.conn.send_command("show running-config")
+
+    def send_commands(self, commands):
+        return self.conn.send_config_set(commands)
+
+    def save(self):
+        self.conn.save_config()
+
+    def close(self):
+        self.conn.disconnect()
+
+
+def get_driver(device, state_dir=".mock"):
+    if device.driver == "mock":
+        return MockDriver(device, state_dir)
+    if device.driver == "netmiko":
+        return NetmikoDriver(device)
+    raise ValueError(f"unknown driver {device.driver!r} for {device.name}")
