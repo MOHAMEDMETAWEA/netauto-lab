@@ -110,3 +110,37 @@ def test_netmiko_driver_needs_password(devs, monkeypatch):
 def test_to_commands_no_duplicate_section_header():
     cmds = configtools.to_commands([("", "interface Gi1"), ("interface Gi1", "description a")])
     assert cmds == ["interface Gi1", "description a"]
+
+
+def test_parse_keeps_lines_starting_with_end():
+    # regression: lines such as "endpoint ..." were dropped by a prefix match on "end"
+    pairs = configtools.parse("hostname a\nendpoint-tracker enable\nend\n")
+    assert ("", "endpoint-tracker enable") in pairs
+    assert ("", "end") not in pairs
+
+
+def test_backup_file_ends_with_newline(tmp_path, monkeypatch):
+    from netauto import drivers
+    class Fake(drivers.BaseDriver):
+        def get_running_config(self): return "no newline here"
+    monkeypatch.setattr("netauto.cli.get_driver", lambda dev, sd: Fake())
+    out = tmp_path / "bk"
+    assert main(args("backup", tmp_path, "-o", str(out), "-d", "r1")) == 0
+    assert next(out.glob("r1-*.cfg")).read_text().endswith("\n")
+
+
+def test_read_only_netmiko_device_refuses_changes(devs, monkeypatch):
+    import sys, types
+    from netauto.drivers import NetmikoDriver
+    sent = []
+    class FakeConn:
+        def __init__(self, **kw): pass
+        def send_config_set(self, cmds): sent.append(cmds)
+        def disconnect(self): pass
+    monkeypatch.setitem(sys.modules, "netmiko", types.SimpleNamespace(ConnectHandler=FakeConn))
+    monkeypatch.setenv("NETAUTO_PASSWORD", "x")
+    devs[0].read_only = True
+    drv = NetmikoDriver(devs[0])
+    with pytest.raises(RuntimeError):
+        drv.send_commands(["hostname x"])
+    assert sent == []

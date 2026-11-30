@@ -2,14 +2,14 @@
 import difflib
 
 SECTIONS = ("interface", "line", "router")
-_IGNORE_PREFIXES = ("!", "Building configuration", "Current configuration", "end")
+_IGNORE_PREFIXES = ("!", "Building configuration", "Current configuration")
 
 
 def parse(text):
     """Return an ordered list of (parent, line). parent is "" for top-level lines."""
     out, parent = [], ""
     for raw in text.splitlines():
-        if not raw.strip() or raw.strip().startswith(_IGNORE_PREFIXES):
+        if not raw.strip() or raw.strip().startswith(_IGNORE_PREFIXES) or raw.strip() == "end":
             continue
         if raw.startswith(" "):
             out.append((parent, raw.strip()))

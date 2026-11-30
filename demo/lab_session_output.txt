@@ -1,0 +1,49 @@
+# netauto-lab vs route-views.routeviews.org (public, anonymous, read-only Cisco IOS XE)
+
+$ netauto render -i lab/routeviews/devices.yml -t templates
+### route-views
+Cisco IOS XE Software, Version 03.16.10.S - Extended Support Release
+
+[exit code 0]
+
+$ netauto diff -i lab/routeviews/devices.yml -t templates
+### route-views: in sync
+[exit code 0]
+
+$ netauto audit -i lab/routeviews/devices.yml -t templates -r lab/routeviews/compliance.yml
+### route-views
+  [PASS] Runs IOS XE (must_have: pattern present)
+  [PASS] No Version 17 train (must_not_have: pattern absent)
+  [PASS] Banner says IOS XE (must_have: pattern present)
+
+0 failed check(s)
+[exit code 0]
+
+$ netauto backup -i lab/routeviews/devices.yml -t templates -o backups
+saved backups/route-views-<timestamp>.cfg
+[exit code 0]
+
+$ cat backups/route-views-<timestamp>.cfg
+Cisco IOS XE Software, Version 03.16.10.S - Extended Support Release
+[exit code 0]
+
+$ netauto diff -i lab/routeviews/devices_drift.yml -t templates
+### route-views: DRIFT
+--- route-views (running)
++++ route-views (desired)
+@@ -1 +1 @@
+-Cisco IOS XE Software, Version 03.16.10.S - Extended Support Release
++Cisco IOS XE Software, Version 17.9.4a
+[exit code 1]
+
+$ netauto push -i lab/routeviews/devices_drift.yml -t templates
+route-views: 1 command(s)
+  + Cisco IOS XE Software, Version 17.9.4a
+route-views: dry run, nothing sent (use --apply)
+[exit code 0]
+
+$ netauto push -i lab/routeviews/devices_drift.yml -t templates --apply
+route-views: 1 command(s)
+route-views: read_only device, nothing sent
+[exit code 1]
+

@@ -101,28 +101,44 @@ class MockDriver(BaseDriver):
 
 
 class NetmikoDriver(BaseDriver):
-    """Real devices over SSH. Password comes from the NETAUTO_PASSWORD env var."""
+    """Real devices over SSH or telnet. Password comes from NETAUTO_PASSWORD.
+
+    The device type is the Netmiko one (cisco_ios, cisco_ios_telnet, ...).
+    A device marked read_only refuses configuration changes.
+    """
 
     def __init__(self, device):
         from netmiko import ConnectHandler  # imported lazily so tests need no SSH
         password = os.environ.get("NETAUTO_PASSWORD")
-        if not password:
+        if password is None:
             raise RuntimeError("set NETAUTO_PASSWORD to connect with the netmiko driver")
-        self.conn = ConnectHandler(
-            device_type=device.platform, host=device.host,
-            username=device.username, password=password)
+        self.device = device
+        params = dict(device_type=device.platform, host=device.host,
+                      username=device.username, password=password,
+                      timeout=device.timeout, auth_timeout=device.timeout,
+                      banner_timeout=device.timeout)
+        if device.port:
+            params["port"] = device.port
+        self.conn = ConnectHandler(**params)
 
     def get_running_config(self):
-        return self.conn.send_command("show running-config")
+        return self.conn.send_command(self.device.config_command,
+                                      read_timeout=self.device.timeout)
 
     def send_commands(self, commands):
+        if self.device.read_only:
+            raise RuntimeError(f"{self.device.name} is read_only: refusing to send configuration")
         return self.conn.send_config_set(commands)
 
     def save(self):
+        if self.device.read_only:
+            raise RuntimeError(f"{self.device.name} is read_only: refusing to save")
         self.conn.save_config()
 
     def close(self):
-        self.conn.disconnect()
+        conn = getattr(self, "conn", None)
+        if conn is not None:
+            conn.disconnect()
 
 
 def get_driver(device, state_dir=".mock"):

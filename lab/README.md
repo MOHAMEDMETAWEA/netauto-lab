@@ -30,4 +30,15 @@ interface GigabitEthernet0/0
 4. `netauto audit -d r1` should pass.
 5. Break something by hand, run `diff` again and see it flagged.
 
-Status: this lab guide has not been run end to end by the author of this repo yet. Treat it as a starting point.
+## Public lab that was actually used
+
+`lab/routeviews/` targets the public, anonymous, read-only RouteViews Cisco IOS XE router. Run it with:
+
+```bash
+NETAUTO_PASSWORD=rviews netauto diff -i lab/routeviews/devices.yml -t templates
+NETAUTO_PASSWORD=rviews netauto audit -i lab/routeviews/devices.yml -t templates -r lab/routeviews/compliance.yml
+```
+
+Be polite: RouteViews rate-limits telnet logins. Never try to push to it; the inventory marks it `read_only`.
+
+Status: the RouteViews run was done end to end (see the main README). The GNS3/EVE-NG/containerlab and DevNet steps above have not been run by the author.

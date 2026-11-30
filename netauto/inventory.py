@@ -11,6 +11,11 @@ class Device:
     platform: str = "cisco_ios"
     driver: str = "mock"          # "mock" or "netmiko"
     username: str = ""
+    port: int = 0                  # 0 = driver default
+    read_only: bool = False        # refuse push --apply (shared or public devices)
+    config_command: str = "show running-config"
+    template: str = "ios_base.j2"
+    timeout: int = 30
     vars: dict = field(default_factory=dict)
 
 
@@ -27,6 +32,11 @@ def load_inventory(path):
             platform=merged.get("platform", "cisco_ios"),
             driver=merged.get("driver", "mock"),
             username=merged.get("username", ""),
+            port=int(merged.get("port", 0)),
+            read_only=bool(merged.get("read_only", False)),
+            config_command=merged.get("config_command", "show running-config"),
+            template=merged.get("template", "ios_base.j2"),
+            timeout=int(merged.get("timeout", 30)),
             vars=merged_vars,
         ))
     if not devices:

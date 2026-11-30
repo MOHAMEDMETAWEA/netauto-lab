@@ -44,7 +44,7 @@ def _devices(args):
 def cmd_render(args):
     for dev in _devices(args):
         print(f"### {dev.name}")
-        print(render_config(dev, args.templates))
+        print(render_config(dev, args.templates, dev.template))
     return 0
 
 
@@ -56,7 +56,7 @@ def cmd_diff(args):
             running = drv.get_running_config()
         finally:
             drv.close()
-        d = configtools.unified_diff(running, render_config(dev, args.templates), dev.name)
+        d = configtools.unified_diff(running, render_config(dev, args.templates, dev.template), dev.name)
         print(f"### {dev.name}: " + ("in sync" if not d else "DRIFT"))
         if d:
             drift += 1
@@ -92,14 +92,15 @@ def cmd_backup(args):
         finally:
             drv.close()
         target = out / f"{dev.name}-{stamp}.cfg"
-        target.write_text(text)
+        target.write_text(text if text.endswith("\n") else text + "\n")
         print(f"saved {target}")
     return 0
 
 
 def cmd_push(args):
+    refused = 0
     for dev in _devices(args):
-        desired = render_config(dev, args.templates)
+        desired = render_config(dev, args.templates, dev.template)
         drv = get_driver(dev, args.state_dir)
         try:
             running = drv.get_running_config()
@@ -111,6 +112,10 @@ def cmd_push(args):
                 print(f"{dev.name}: already in sync")
                 continue
             print(f"{dev.name}: {len(cmds)} command(s)")
+            if args.apply and dev.read_only:
+                print(f"{dev.name}: read_only device, nothing sent")
+                refused += 1
+                continue
             for c in cmds:
                 print(f"  + {c}")
             if args.apply:
@@ -121,7 +126,7 @@ def cmd_push(args):
                 print(f"{dev.name}: dry run, nothing sent (use --apply)")
         finally:
             drv.close()
-    return 0
+    return 1 if refused else 0
 
 
 def main(argv=None):
@@ -129,8 +134,8 @@ def main(argv=None):
     try:
         return {"render": cmd_render, "diff": cmd_diff, "audit": cmd_audit,
                 "backup": cmd_backup, "push": cmd_push}[args.cmd](args)
-    except (KeyError, ValueError, RuntimeError, FileNotFoundError) as e:
-        print(f"error: {e}", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001  (netmiko raises its own exception types)
+        print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 
 

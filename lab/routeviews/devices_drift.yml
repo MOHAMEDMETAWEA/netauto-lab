@@ -1,0 +1,13 @@
+# Same lab device, but the expected version is deliberately wrong to show drift detection.
+devices:
+  route-views:
+    host: route-views.routeviews.org
+    platform: cisco_ios_telnet
+    driver: netmiko
+    username: rviews
+    read_only: true               # push --apply is refused
+    timeout: 60
+    config_command: "show version | include Cisco IOS XE Software"
+    template: routeviews_facts.j2
+    vars:
+      train: "Cisco IOS XE Software, Version 17.9.4a"

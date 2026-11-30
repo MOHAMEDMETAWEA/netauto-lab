@@ -59,17 +59,35 @@ See `lab/README.md` for ways to get a free practice lab.
 netauto/        package: cli, inventory, render, configtools, drivers, audit
 templates/      Jinja2 config templates
 inventory/      devices.yml and compliance.yml
-tests/          pytest suite (13 tests)
-lab/            how to build a practice lab
+tests/          pytest suite (16 tests)
+lab/            practice-lab guide and the public RouteViews lab inventory
 demo/           demo script and captured output
 ```
 
+## Tested against a real Cisco device (read-only)
+
+On 2026-11-30 the tool was run against `route-views.routeviews.org`, a public Cisco IOS XE router (ASR1000) operated by the University of Oregon RouteViews project. It allows anonymous read-only logins (see https://www.routeviews.org/aaa.html). Inventory, rules and the exact session are in `lab/routeviews/`, `demo/lab_session.sh` and `demo/lab_session_output.txt`.
+
+What ran for real over telnet through Netmiko (`cisco_ios_telnet`):
+- `render`, `diff` (in sync, and a deliberately wrong expected version shows drift), `audit` (3 rules pass), `backup` (file written)
+- `push` dry run (prints the command, sends nothing)
+- `push --apply` is **refused** by the `read_only: true` guard before anything is sent
+
+What this found and fixed:
+- A parser bug: lines starting with `end` (such as `endpoint...`) were dropped, not just the final `end`. Now fixed, with a regression test.
+- Backup files had no trailing newline.
+- The Netmiko driver could not do telnet, custom ports or timeouts, and had no way to protect shared devices. Added `port`, `timeout`, `config_command` and `read_only` inventory fields.
+- Errors from Netmiko (timeouts, auth) printed a traceback. They now print one line and exit 2.
+
 ## Honest limits
 
+- **Not tested:** pushing configuration to any real device. The lab router is read-only, so `push --apply` was only proven to be refused. The mock device is the only place changes were applied.
+- **Not tested:** `show running-config` on a real device (the public router does not allow it). The real run used `show version | include ...` as the "config" source via `config_command`, so it checked version facts, not a full config.
+- SSH was not exercised, only telnet. The same Netmiko code path is used.
 - The mock device is a test double that understands only the commands this tool sends. It is not an IOS emulator.
-- The Netmiko driver has unit-test coverage only for its password check. It has not been run against a real device in this repo's CI. Try it in a lab first (see `lab/README.md`).
 - The template and parser cover IOS-style `interface`, `line` and `router` sections, plus top-level lines. Other platforms and nested sections need more work.
 - `--prune` does not delete whole sections or interfaces.
+- The Cisco DevNet always-on sandbox was not used: Cisco now issues per-reservation credentials, which needs a DevNet account.
 
 ## Ideas for next steps
 

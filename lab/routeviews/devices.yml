@@ -1,0 +1,16 @@
+# Public, anonymous, READ-ONLY Cisco IOS XE router run by the University of Oregon RouteViews project.
+# Access is documented at https://www.routeviews.org/aaa.html (user "rviews") and
+# https://www.routeviews.org/routeviews/faq/ . It is a looking glass: show commands only.
+# Use:  NETAUTO_PASSWORD=rviews netauto <cmd> -i lab/routeviews/devices.yml -t templates -r lab/routeviews/compliance.yml
+devices:
+  route-views:
+    host: route-views.routeviews.org
+    platform: cisco_ios_telnet
+    driver: netmiko
+    username: rviews
+    read_only: true               # push --apply is refused
+    timeout: 60
+    config_command: "show version | include Cisco IOS XE Software"
+    template: routeviews_facts.j2
+    vars:
+      train: "Cisco IOS XE Software, Version 03.16.10.S - Extended Support Release"

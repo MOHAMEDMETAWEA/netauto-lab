@@ -1,0 +1,4 @@
+rules:
+  - {name: "Runs IOS XE", type: must_have, pattern: 'Cisco IOS XE Software'}
+  - {name: "No Version 17 train", type: must_not_have, pattern: 'Version 17\.'}
+  - {name: "Banner says IOS XE", type: must_have, pattern: 'IOS XE Software, Version'}
