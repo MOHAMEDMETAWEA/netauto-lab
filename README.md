@@ -66,7 +66,7 @@ demo/           demo script and captured output
 
 ## Tested against a real Cisco device (read-only)
 
-On 2026-11-30 the tool was run against `route-views.routeviews.org`, a public Cisco IOS XE router (ASR1000) operated by the University of Oregon RouteViews project. It allows anonymous read-only logins (see https://www.routeviews.org/aaa.html). Inventory, rules and the exact session are in `lab/routeviews/`, `demo/lab_session.sh` and `demo/lab_session_output.txt`.
+On 2026-11-30 the tool was run against `route-views.routeviews.org`, a public Cisco IOS XE router (ASR1000) operated by the University of Oregon RouteViews project. It allows anonymous read-only logins (see https://www.routeviews.org/aaa.html). Inventory, rules and the exact session are in `lab/routeviews/`, `demo/lab_session.sh` and `demo/lab_session_output.txt`. A screen recording of the session is `demo/lab-run.mp4` (a replay of the captured terminal output with its real timing).
 
 What ran for real over telnet through Netmiko (`cisco_ios_telnet`):
 - `render`, `diff` (in sync, and a deliberately wrong expected version shows drift), `audit` (3 rules pass), `backup` (file written)
