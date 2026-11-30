@@ -26,6 +26,9 @@ def build_parser():
     a = sub.add_parser("audit", help="check running configs against rules")
     _common(a)
     a.add_argument("-r", "--rules", default="inventory/compliance.yml")
+    v = sub.add_parser("validate", help="post-change checks: OSPF, BGP, routes (FRR devices)")
+    _common(v)
+    v.add_argument("--wait", type=int, default=0, help="retry up to N seconds while routing converges")
     b = sub.add_parser("backup", help="save running configs to files")
     _common(b)
     b.add_argument("-o", "--out", default="backups")
@@ -129,10 +132,20 @@ def cmd_push(args):
     return 1 if refused else 0
 
 
+def cmd_validate(args):
+    from .validate import validate
+    results = validate(_devices(args), get_driver, args.state_dir, wait=args.wait)
+    for c in results:
+        print(f"[{'PASS' if c.ok else 'FAIL'}] {c.device}: {c.name} ({c.detail})")
+    bad = sum(not c.ok for c in results)
+    print(f"\n{bad} failed check(s)")
+    return 1 if bad else 0
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        return {"render": cmd_render, "diff": cmd_diff, "audit": cmd_audit,
+        return {"render": cmd_render, "diff": cmd_diff, "audit": cmd_audit, "validate": cmd_validate,
                 "backup": cmd_backup, "push": cmd_push}[args.cmd](args)
     except Exception as e:  # noqa: BLE001  (netmiko raises its own exception types)
         print(f"error: {type(e).__name__}: {e}", file=sys.stderr)

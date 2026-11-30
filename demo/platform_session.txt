@@ -1,0 +1,94 @@
+
+[1m$ 1. dry run: what would change on a fresh lab? (nothing sent)[0m
+r1: 32 command(s)
+  + interface lo
+  + ip address 1.1.1.1/32
+  + ip ospf area 0
+  + exit
+  + interface eth1
+  + description to r2
+  + ip address 10.0.12.1/30
+
+[1m$ 2. apply the desired state to r1 r2 r3 (via API, recorded in change history)[0m
+r1 applied change 1 32 commands
+r2 applied change 2 32 commands
+r3 applied change 3 32 commands
+
+[1m$ 3. validate (waits for OSPF/BGP to converge)[0m
+[PASS] r1: ospf neighbors full (2/2 full (2.2.2.2, 3.3.3.3))
+[PASS] r1: bgp sessions established (2/2 established)
+[PASS] r1: peer loopbacks routed (all present)
+[PASS] r2: ospf neighbors full (2/2 full (1.1.1.1, 3.3.3.3))
+[PASS] r2: bgp sessions established (2/2 established)
+[PASS] r2: peer loopbacks routed (all present)
+[PASS] r3: ospf neighbors full (2/2 full (1.1.1.1, 2.2.2.2))
+[PASS] r3: bgp sessions established (2/2 established)
+[PASS] r3: peer loopbacks routed (all present)
+
+0 failed check(s)
+
+[1m$ 4. someone breaks r2 by hand: wrong OSPF hello on eth1 plus a stray description[0m
+
+[1m$ 5. drift detected by the API[0m
+--- r2 (running)
++++ r2 (desired)
+@@ -3 +3 @@
+-interface eth1 > description rogue edit
++interface eth1 > description to r1
+@@ -6 +5,0 @@
+-interface eth1 > ip ospf hello-interval 3
+
+[1m$ 6. validation sees the damage once the dead timer expires[0m
+[FAIL] r1: ospf neighbors full (1/2 full (3.3.3.3))
+[FAIL] r2: ospf neighbors full (1/2 full (3.3.3.3))
+2 failed check(s)
+
+[1m$ 7. apply the desired state to r2 (prune removes the rogue lines)[0m
+applied change 4
+interface eth1
+no ip ospf hello-interval 3
+exit
+interface eth1
+description to r1
+exit
+[PASS] r1: ospf neighbors full (2/2 full (2.2.2.2, 3.3.3.3))
+[PASS] r1: bgp sessions established (2/2 established)
+[PASS] r1: peer loopbacks routed (all present)
+[PASS] r2: ospf neighbors full (2/2 full (1.1.1.1, 3.3.3.3))
+[PASS] r2: bgp sessions established (2/2 established)
+[PASS] r2: peer loopbacks routed (all present)
+[PASS] r3: ospf neighbors full (2/2 full (1.1.1.1, 2.2.2.2))
+[PASS] r3: bgp sessions established (2/2 established)
+[PASS] r3: peer loopbacks routed (all present)
+
+0 failed check(s)
+
+[1m$ 8. roll back that fix (restores the snapshot taken before it, i.e. the broken state)[0m
+applied change 5
+interface eth1
+description rogue edit
+ip ospf hello-interval 3
+exit
+in_sync = False
+
+[1m$ 9. re-apply desired state and confirm the network is healthy again[0m
+applied
+[PASS] r1: ospf neighbors full (2/2 full (2.2.2.2, 3.3.3.3))
+[PASS] r1: bgp sessions established (2/2 established)
+[PASS] r1: peer loopbacks routed (all present)
+[PASS] r2: ospf neighbors full (2/2 full (1.1.1.1, 3.3.3.3))
+[PASS] r2: bgp sessions established (2/2 established)
+[PASS] r2: peer loopbacks routed (all present)
+[PASS] r3: ospf neighbors full (2/2 full (1.1.1.1, 2.2.2.2))
+[PASS] r3: bgp sessions established (2/2 established)
+[PASS] r3: peer loopbacks routed (all present)
+
+0 failed check(s)
+
+[1m$ 10. change history[0m
+1 r1 applied initial build
+2 r2 applied initial build
+3 r3 applied initial build
+4 r2 applied fix rogue edit
+5 r2 applied rollback of change 4
+6 r2 applied re-apply after rollback test

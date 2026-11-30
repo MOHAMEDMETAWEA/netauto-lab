@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>netauto dashboard</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:0;background:#0f1419;color:#e6e6e6}
+header{padding:14px 24px;background:#161d27;border-bottom:1px solid #2a3442;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:0 0 10px;color:#8ab4f8}
+main{padding:20px 24px;display:grid;gap:18px;grid-template-columns:1fr 1fr}
+section{background:#161d27;border:1px solid #2a3442;border-radius:8px;padding:14px;overflow:auto}
+.wide{grid-column:1/3}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #263040}
+.ok{color:#5fd068}.bad{color:#ff6b6b}.warn{color:#f2c94c}
+button{background:#2b6cb0;color:#fff;border:0;border-radius:4px;padding:4px 10px;cursor:pointer}
+pre{background:#0b0f14;padding:10px;border-radius:6px;max-height:260px;overflow:auto;font-size:12px;margin:8px 0 0}
+</style></head><body>
+<header><h1>netauto: network automation dashboard</h1><span><button onclick="load()">Refresh</button> <span id="ts"></span></span></header>
+<main>
+<section><h2>Inventory and drift</h2><table id="inv"></table></section>
+<section><h2>Post-change validation (live)</h2><table id="val"></table></section>
+<section><h2>Compliance</h2><table id="comp"></table></section>
+<section><h2>Drift detail</h2><div id="detail">Click a device.</div></section>
+<section class="wide"><h2>Change history</h2><table id="chg"></table><pre id="chgdiff" hidden></pre></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const j=async(u,o)=>(await fetch(u,o)).json();
+const cls=b=>b?'ok':'bad';
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function load(){
+  $('ts').textContent=new Date().toLocaleTimeString();
+  const devs=await j('/devices');
+  $('inv').innerHTML='<tr><th>Device</th><th>Driver</th><th>Reachable</th><th>Config</th></tr>'+devs.map(d=>
+    `<tr><td><a href="#" style="color:#8ab4f8" onclick="showDrift('${d.name}');return false">${d.name}</a></td><td>${d.driver}</td>
+    <td class="${cls(d.reachable)}">${d.reachable?'yes':'no'}</td><td class="${cls(d.in_sync)}">${d.in_sync?'in sync':'DRIFT'}</td></tr>`).join('');
+  const comps=await Promise.all(devs.map(d=>j(`/devices/${d.name}/compliance`)));
+  $('comp').innerHTML='<tr><th>Device</th><th>Passed</th><th>Failed</th><th>Failing rules</th></tr>'+comps.map(c=>
+    `<tr><td>${c.device}</td><td class="ok">${c.passed}</td><td class="${c.failed?'bad':'ok'}">${c.failed}</td>
+    <td>${esc((c.findings||[]).filter(f=>!f.ok).map(f=>f.rule).join('; ')||'-')}</td></tr>`).join('');
+  const v=await j('/validate');
+  $('val').innerHTML='<tr><th>Device</th><th>Check</th><th>Result</th></tr>'+v.map(c=>
+    `<tr><td>${c.device}</td><td>${c.name}</td><td class="${cls(c.ok)}">${c.ok?'OK':'FAIL'} <small>${esc(c.detail)}</small></td></tr>`).join('');
+  const ch=await j('/changes');
+  $('chg').innerHTML='<tr><th>#</th><th>Time</th><th>Device</th><th>Actor</th><th>Status</th><th>Note</th><th></th></tr>'+ch.map(c=>
+    `<tr><td>${c.id}</td><td>${new Date(c.ts*1000).toLocaleString()}</td><td>${c.device}</td><td>${c.actor}</td>
+    <td class="${c.status=='applied'?'ok':'warn'}">${c.status}</td><td>${esc(c.message||'')}</td>
+    <td><button onclick="showChange(${c.id})">diff</button> ${c.before_snapshot&&c.status=='applied'?`<button onclick="rb(${c.id})">rollback</button>`:''}</td></tr>`).join('');
+}
+async function showDrift(n){const d=await j(`/devices/${n}/drift`);
+  $('detail').innerHTML=`<b>${n}</b>: ${d.in_sync?'<span class=ok>in sync</span>':'<span class=bad>drift</span>'}<pre>${esc(d.diff||d.error||'no differences')}</pre>`}
+async function showChange(id){const c=await j('/changes/'+id);$('chgdiff').hidden=false;
+  $('chgdiff').textContent=`change ${id} on ${c.device}\n${c.diff}\n\ncommands:\n${c.commands.join('\n')}`}
+async function rb(id){if(!confirm('Roll back change '+id+'?'))return;
+  const key=localStorage.getItem('apikey')||prompt('API key (blank if none)')||'';localStorage.setItem('apikey',key);
+  const r=await fetch(`/changes/${id}/rollback`,{method:'POST',headers:{'X-API-Key':key}});
+  alert(JSON.stringify(await r.json()).slice(0,300));load()}
+load();setInterval(load,15000);
+</script></body></html>

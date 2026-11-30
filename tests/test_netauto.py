@@ -59,7 +59,7 @@ def test_to_commands_groups_children():
                                     ("interface Gi0", "ip address 1.1.1.1 255.255.255.0"),
                                     ("", "hostname z")])
     assert cmds == ["interface Gi0", "description y",
-                    "ip address 1.1.1.1 255.255.255.0", "hostname z"]
+                    "ip address 1.1.1.1 255.255.255.0", "exit", "hostname z"]
 
 
 def test_mock_driver_applies_and_persists(devs, tmp_path):
@@ -109,7 +109,7 @@ def test_netmiko_driver_needs_password(devs, monkeypatch):
 
 def test_to_commands_no_duplicate_section_header():
     cmds = configtools.to_commands([("", "interface Gi1"), ("interface Gi1", "description a")])
-    assert cmds == ["interface Gi1", "description a"]
+    assert cmds == ["interface Gi1", "description a", "exit"]
 
 
 def test_parse_keeps_lines_starting_with_end():
@@ -144,3 +144,49 @@ def test_read_only_netmiko_device_refuses_changes(devs, monkeypatch):
     with pytest.raises(RuntimeError):
         drv.send_commands(["hostname x"])
     assert sent == []
+
+
+FRR_SAMPLE = """frr version 10.4.5
+!
+hostname r1
+!
+interface eth1
+ ip ospf area 0
+exit
+!
+router bgp 65000
+ bgp router-id 1.1.1.1
+ neighbor 2.2.2.2 remote-as 65000
+ !
+ address-family ipv4 unicast
+  network 1.1.1.1/32
+ exit-address-family
+exit
+!
+"""
+
+
+def test_parse_nested_frr():
+    pairs = configtools.parse(FRR_SAMPLE)
+    assert ("router bgp 65000 > address-family ipv4 unicast", "network 1.1.1.1/32") in pairs
+    assert ("interface eth1", "ip ospf area 0") in pairs
+    assert all(l != "exit" for _, l in pairs)
+
+
+def test_nested_commands_roundtrip():
+    cmds = configtools.to_commands(configtools.parse(FRR_SAMPLE))
+    assert "address-family ipv4 unicast" in cmds
+    assert cmds.index("network 1.1.1.1/32") > cmds.index("address-family ipv4 unicast")
+
+
+def test_removal_deletes_whole_extra_router_section():
+    cmds = configtools.removal_commands("hostname r1\n", FRR_SAMPLE)
+    assert "no router bgp 65000" in cmds
+
+
+def test_removal_skips_replaced_description_and_negates_bare():
+    running = "interface eth1\n description old\n ip ospf hello-interval 3\n"
+    cmds = configtools.removal_commands("interface eth1\n description new\n", running)
+    assert "no description" not in cmds and "no ip ospf hello-interval 3" in cmds
+    cmds = configtools.removal_commands("interface eth1\n", running)
+    assert "no description" in cmds

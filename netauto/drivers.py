@@ -141,9 +141,61 @@ class NetmikoDriver(BaseDriver):
             conn.disconnect()
 
 
+class ExecDriver(BaseDriver):
+    """Talks to FRR through vtysh run by a local command.
+
+    exec_cmd is the command prefix that ends in vtysh, for example
+    "docker exec clab-netauto-r1 vtysh" (containerlab) or
+    "lab/local/frr-lab.sh exec r1" (rootless namespace lab). Configuration is sent with
+    one vtysh call: -c 'configure terminal' -c <cmd> ... -c end.
+    """
+
+    def __init__(self, device):
+        import shlex
+        if not device.exec_cmd:
+            raise RuntimeError(f"{device.name}: exec driver needs exec_cmd")
+        self.device = device
+        self.prefix = shlex.split(device.exec_cmd.format(name=device.name))
+
+    def _run(self, args):
+        import subprocess
+        r = subprocess.run(self.prefix + args, capture_output=True, text=True,
+                           timeout=self.device.timeout)
+        out = (r.stdout or "") + (r.stderr or "")
+        if r.returncode != 0:
+            raise RuntimeError(f"{self.device.name}: vtysh failed ({r.returncode}): {out.strip()[-400:]}")
+        return out
+
+    def get_running_config(self):
+        return self._run(["-c", "show running-config"])
+
+    def show(self, command):
+        return self._run(["-c", command])
+
+    def send_commands(self, commands):
+        if self.device.read_only:
+            raise RuntimeError(f"{self.device.name} is read_only: refusing to send configuration")
+        args = ["-c", "configure terminal"]
+        for c in commands:
+            args += ["-c", c]
+        args += ["-c", "end"]
+        out = self._run(args)
+        bad = [l for l in out.splitlines() if l.startswith("%") or "Unknown command" in l]
+        if bad:
+            raise RuntimeError(f"{self.device.name}: device rejected config: {bad[0]}")
+        return out
+
+    def save(self):
+        if self.device.read_only:
+            raise RuntimeError(f"{self.device.name} is read_only: refusing to save")
+        self._run(["-c", "write memory"])
+
+
 def get_driver(device, state_dir=".mock"):
     if device.driver == "mock":
         return MockDriver(device, state_dir)
     if device.driver == "netmiko":
         return NetmikoDriver(device)
+    if device.driver == "exec":
+        return ExecDriver(device)
     raise ValueError(f"unknown driver {device.driver!r} for {device.name}")

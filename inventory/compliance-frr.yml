@@ -1,0 +1,7 @@
+rules:
+  - {name: "OSPF router-id set", type: must_have, pattern: '^ ospf router-id \d+\.\d+\.\d+\.\d+$'}
+  - {name: "iBGP AS 65000", type: must_have, pattern: '^router bgp 65000$'}
+  - {name: "BGP does not activate IPv4 by default", type: must_have, pattern: '^ no bgp default ipv4-unicast$'}
+  - {name: "Loopback in OSPF area 0", type: must_have, pattern: '(?s)interface lo\n.*?ip ospf area 0'}
+  - {name: "Point-to-point links documented", type: must_have, pattern: '^ description to r\d$'}
+  - {name: "No static default route", type: must_not_have, pattern: '^ip route 0\.0\.0\.0/0'}

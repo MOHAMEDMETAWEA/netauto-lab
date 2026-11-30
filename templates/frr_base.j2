@@ -1,0 +1,31 @@
+hostname {{ name }}
+interface lo
+ ip address {{ loopback }}/32
+ ip ospf area 0
+exit
+{% for i in interfaces %}
+interface {{ i.name }}
+ description {{ i.description }}
+ ip address {{ i.ip }}/30
+ ip ospf area 0
+ ip ospf network point-to-point
+exit
+{% endfor %}
+router ospf
+ ospf router-id {{ loopback }}
+exit
+router bgp {{ asn }}
+ bgp router-id {{ loopback }}
+ no bgp default ipv4-unicast
+{% for n in bgp_neighbors %}
+ neighbor {{ n }} remote-as {{ asn }}
+ neighbor {{ n }} update-source lo
+{% endfor %}
+ !
+ address-family ipv4 unicast
+{% for n in bgp_neighbors %}
+  neighbor {{ n }} activate
+{% endfor %}
+  network {{ loopback }}/32
+ exit-address-family
+exit

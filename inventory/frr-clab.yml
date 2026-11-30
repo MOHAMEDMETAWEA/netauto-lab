@@ -1,0 +1,29 @@
+# FRR lab inventory (containerlab, lab/frr). Same desired state, different transport.
+defaults:
+  driver: exec
+  template: frr_base.j2
+  exec_cmd: "docker exec clab-netauto-{name} vtysh"
+  vars:
+    asn: 65000
+devices:
+  r1:
+    vars:
+      loopback: 1.1.1.1
+      interfaces:
+        - {name: eth1, description: "to r2", ip: 10.0.12.1}
+        - {name: eth2, description: "to r3", ip: 10.0.13.1}
+      bgp_neighbors: [2.2.2.2, 3.3.3.3]
+  r2:
+    vars:
+      loopback: 2.2.2.2
+      interfaces:
+        - {name: eth1, description: "to r1", ip: 10.0.12.2}
+        - {name: eth2, description: "to r3", ip: 10.0.23.1}
+      bgp_neighbors: [1.1.1.1, 3.3.3.3]
+  r3:
+    vars:
+      loopback: 3.3.3.3
+      interfaces:
+        - {name: eth1, description: "to r2", ip: 10.0.23.2}
+        - {name: eth2, description: "to r1", ip: 10.0.13.2}
+      bgp_neighbors: [1.1.1.1, 2.2.2.2]

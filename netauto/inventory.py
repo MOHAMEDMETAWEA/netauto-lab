@@ -9,13 +9,14 @@ class Device:
     name: str
     host: str
     platform: str = "cisco_ios"
-    driver: str = "mock"          # "mock" or "netmiko"
+    driver: str = "mock"          # "mock", "netmiko" or "exec"
     username: str = ""
     port: int = 0                  # 0 = driver default
     read_only: bool = False        # refuse push --apply (shared or public devices)
     config_command: str = "show running-config"
     template: str = "ios_base.j2"
     timeout: int = 30
+    exec_cmd: str = ""             # exec driver: command prefix ending in vtysh; {name} = device name
     vars: dict = field(default_factory=dict)
 
 
@@ -37,6 +38,7 @@ def load_inventory(path):
             config_command=merged.get("config_command", "show running-config"),
             template=merged.get("template", "ios_base.j2"),
             timeout=int(merged.get("timeout", 30)),
+            exec_cmd=merged.get("exec_cmd", ""),
             vars=merged_vars,
         ))
     if not devices:
