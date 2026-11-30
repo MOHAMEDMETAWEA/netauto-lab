@@ -161,9 +161,11 @@ class ExecDriver(BaseDriver):
         import subprocess
         r = subprocess.run(self.prefix + args, capture_output=True, text=True,
                            timeout=self.device.timeout)
-        out = (r.stdout or "") + (r.stderr or "")
+        out = r.stdout or ""
         if r.returncode != 0:
-            raise RuntimeError(f"{self.device.name}: vtysh failed ({r.returncode}): {out.strip()[-400:]}")
+            raise RuntimeError(f"{self.device.name}: vtysh failed ({r.returncode}): {((r.stderr or '') + out).strip()[-400:]}")
+        # vtysh prints harmless warnings about its own config files on stderr; keep them out of the config text
+        self.last_stderr = r.stderr or ""
         return out
 
     def get_running_config(self):
@@ -180,7 +182,8 @@ class ExecDriver(BaseDriver):
             args += ["-c", c]
         args += ["-c", "end"]
         out = self._run(args)
-        bad = [l for l in out.splitlines() if l.startswith("%") or "Unknown command" in l]
+        bad = [l for l in (out + self.last_stderr).splitlines()
+               if (l.startswith("%") and "configuration file" not in l.lower()) or "Unknown command" in l]
         if bad:
             raise RuntimeError(f"{self.device.name}: device rejected config: {bad[0]}")
         return out

@@ -10,7 +10,7 @@ SEP = " > "
 
 _IGNORE_EXACT = {"!", "end", "exit", "exit-address-family", "exit-vrf", "exit-vnc",
                  "service integrated-vtysh-config"}
-_IGNORE_PREFIXES = ("!", "Building configuration", "Current configuration",
+_IGNORE_PREFIXES = ("!", "%", "Configuration file[", "Building configuration", "Current configuration",
                     "frr version", "frr defaults")
 
 

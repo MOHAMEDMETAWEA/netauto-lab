@@ -9,6 +9,7 @@ topology:
       image: quay.io/frrouting/frr:10.4.5
       binds:
         - daemons:/etc/frr/daemons
+        - vtysh.conf:/etc/frr/vtysh.conf
   nodes:
     r1: {kind: linux}
     r2: {kind: linux}

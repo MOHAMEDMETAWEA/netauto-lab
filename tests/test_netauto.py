@@ -193,3 +193,8 @@ def test_removal_skips_replaced_description_and_negates_bare():
     assert "no description" not in cmds and "no ip ospf hello-interval 3" in cmds
     cmds = configtools.removal_commands("interface eth1\n", running)
     assert "no description" in cmds
+
+
+def test_parse_ignores_vtysh_warning_lines():
+    text = "% Can't open configuration file /etc/frr/vtysh.conf due to 'No such file'\nhostname r1\n"
+    assert configtools.parse(text) == [("", "hostname r1")]
