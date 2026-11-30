@@ -67,7 +67,7 @@ NETAUTO_INVENTORY=inventory/frr-clab.yml netauto diff
 | FastAPI service and dashboard against the real lab | run here, screenshots in `docs/img/` |
 | Prometheus scraping `/metrics` | Prometheus 2.55.1 binary run here, target `up`, drift 0 to 1 seen in its query API |
 | Netmiko against a real Cisco IOS XE router, read-only | run earlier, see below |
-| Containerlab topology and `network.yml` workflow | see "CI status" below |
+| Containerlab topology and `network.yml` workflow on a GitHub runner | run 3 passed (deploy lab, dry-run diff, apply, validate, `pytest -m lab`): https://github.com/MOHAMEDMETAWEA/netauto-lab/actions/runs/46427712888 . The first two runs failed and were fixed (containerlab install, vtysh warnings in the config text). Not run here locally (no Docker) |
 | Grafana dashboard and `docker-compose.yml` | **not run** (no Docker here). The JSON is written for the metrics above but was never loaded into Grafana |
 | Netmiko `push --apply` to a real Cisco device | **not tested** |
 | More than 3 routers, BGP policy, multi-vendor | **not tested**, templates are FRR-only |
