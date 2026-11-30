@@ -4,6 +4,10 @@ A network-automation platform in Python, built and tested against **real FRRouti
 
 It renders device configs from templates, pushes them to routers, detects drift, audits compliance, keeps change history with rollback, validates the network after a change (OSPF, BGP, routes), and exposes all of that through a REST API, a small web dashboard and Prometheus metrics. A GitOps workflow shows a dry-run diff on pull requests and applies on merge.
 
+![topology](docs/img/topology.png)
+
+The lab: three FRR routers in a triangle, OSPF area 0 on every link, iBGP AS 65000 full mesh over loopbacks. The demo video (`demo/platform-run-replay.mp4`, a replay of captured output) starts with this diagram, then shows the live routers' interfaces, then the configuration, validation, drift and rollback.
+
 ![dashboard with drift on r3](docs/img/dashboard-drift.png)
 
 ## What is in it
