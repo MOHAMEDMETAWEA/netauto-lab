@@ -1,3 +1,4 @@
+# (CI runs this topology in .github/workflows/network.yml)
 # Containerlab topology: three FRR routers in a triangle. Same wiring as the rootless lab (lab/local).
 # Deploy: sudo containerlab deploy -t lab/frr/topology.clab.yml     Destroy: sudo containerlab destroy -t ... --cleanup
 # Nodes are reachable as clab-netauto-r1/r2/r3 (used by inventory/frr-clab.yml through "docker exec").
