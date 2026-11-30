@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 
 from netauto import audit, configtools
@@ -130,7 +131,9 @@ def test_backup_file_ends_with_newline(tmp_path, monkeypatch):
 
 
 def test_read_only_netmiko_device_refuses_changes(devs, monkeypatch):
-    import sys, types
+    import sys
+    import types
+
     from netauto.drivers import NetmikoDriver
     sent = []
     class FakeConn:

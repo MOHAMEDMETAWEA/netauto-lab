@@ -1,8 +1,8 @@
 """Operations shared by the API: drift, compliance, push with history, rollback."""
 import os
-from pathlib import Path
 
-from . import audit as audit_mod, configtools
+from . import audit as audit_mod
+from . import configtools
 from .drivers import get_driver
 from .inventory import load_inventory, select
 from .render import render_config

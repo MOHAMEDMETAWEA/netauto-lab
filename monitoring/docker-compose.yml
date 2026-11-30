@@ -1,0 +1,14 @@
+# Prometheus + Grafana for the netauto /metrics endpoint. UNTESTED here (no Docker in the build sandbox);
+# Prometheus itself was run as a plain binary against the real API, see docs/ARCHITECTURE.md.
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    network_mode: host
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./alerts.yml:/etc/prometheus/alerts.yml:ro"]
+  grafana:
+    image: grafana/grafana:latest
+    network_mode: host
+    volumes:
+      - ./grafana/datasource.yml:/etc/grafana/provisioning/datasources/ds.yml:ro
+      - ./grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/db.yml:ro
+      - ./grafana/netauto.json:/var/lib/grafana/dashboards/netauto.json:ro

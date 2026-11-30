@@ -1,14 +1,23 @@
 [project]
 name = "netauto-lab"
-version = "0.1.0"
-description = "Small network config automation tool: render, diff, audit, back up and push device configs, with a mock device for offline testing."
+version = "0.2.0"
+description = "Network automation platform: config rendering, drift detection, compliance, change history with rollback, post-change validation, FastAPI service and dashboard, tested against real FRR routers."
 requires-python = ">=3.9"
 dependencies = ["Jinja2>=3.0", "PyYAML>=5.4", "netmiko>=4.0"]
 [project.optional-dependencies]
-dev = ["pytest"]
+api = ["fastapi>=0.100", "uvicorn>=0.23"]
+dev = ["pytest", "httpx", "ruff", "fastapi>=0.100", "uvicorn>=0.23"]
 [project.scripts]
 netauto = "netauto.cli:main"
 [tool.setuptools]
 packages = ["netauto"]
+[tool.setuptools.package-data]
+netauto = ["web/*.html"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["lab: needs a running FRR lab (set NETAUTO_LAB=1)"]
+[tool.ruff]
+line-length = 160
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E401", "E701", "E702", "E731", "E741"]

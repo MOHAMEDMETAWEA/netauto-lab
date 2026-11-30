@@ -1,0 +1,51 @@
+# GitOps for the network: a pull request shows what WOULD change on a real FRR lab (dry run);
+# a merge to main applies it and validates OSPF/BGP afterwards.
+# Runs a containerlab FRR topology on the GitHub runner. See docs/ARCHITECTURE.md for what has been run.
+name: network-change
+on:
+  pull_request:
+    paths: ["templates/**", "inventory/**", "netauto/**", "lab/frr/**"]
+  push:
+    branches: [main]
+    paths: ["templates/**", "inventory/**", "netauto/**", "lab/frr/**"]
+  workflow_dispatch:
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    env:
+      NETAUTO_INVENTORY: inventory/frr-clab.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: Lint and unit tests
+        run: ruff check . && pytest -q
+      - name: Install containerlab and start the FRR lab
+        run: |
+          bash -c "$(curl -sL https://get.containerlab.dev)"
+          sudo containerlab deploy -t lab/frr/topology.clab.yml
+          sleep 10
+      - name: Dry-run diff (what this change would do)
+        run: |
+          {
+            echo '## Dry-run diff against the lab'
+            echo '```'
+            python -m netauto.cli diff -i "$NETAUTO_INVENTORY" || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Apply (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: python -m netauto.cli push -i "$NETAUTO_INVENTORY" --apply --prune
+      - name: Post-change validation and drift check
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          python -m netauto.cli validate -i "$NETAUTO_INVENTORY" --wait 90
+          python -m netauto.cli diff -i "$NETAUTO_INVENTORY"
+      - name: Integration tests against the lab
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env: {NETAUTO_LAB: "1", NETAUTO_LAB_INVENTORY: inventory/frr-clab.yml}
+        run: pytest -q -m lab
+      - name: Tear down
+        if: always()
+        run: sudo containerlab destroy -t lab/frr/topology.clab.yml --cleanup

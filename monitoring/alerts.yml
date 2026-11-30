@@ -1,0 +1,14 @@
+groups:
+  - name: netauto
+    rules:
+      - alert: ConfigDrift
+        expr: netauto_device_in_sync == 0
+        for: 2m
+        annotations: {summary: "{{ $labels.device }} running config differs from desired"}
+      - alert: DeviceUnreachable
+        expr: netauto_device_up == 0
+        for: 1m
+      - alert: ValidationFailed
+        expr: netauto_validation_check_ok == 0
+        for: 1m
+        annotations: {summary: "{{ $labels.device }}: {{ $labels.check }} failing"}

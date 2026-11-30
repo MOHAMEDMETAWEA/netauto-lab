@@ -1,6 +1,7 @@
 """Load the device inventory (YAML)."""
 from dataclasses import dataclass, field
 from pathlib import Path
+
 import yaml
 
 

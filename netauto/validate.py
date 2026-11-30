@@ -4,7 +4,7 @@ Runs against devices whose driver has a show() method (the exec/FRR driver).
 """
 import json
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 
 
 @dataclass

@@ -1,0 +1,18 @@
+# Containerlab topology: three FRR routers in a triangle. Same wiring as the rootless lab (lab/local).
+# Deploy: sudo containerlab deploy -t lab/frr/topology.clab.yml     Destroy: sudo containerlab destroy -t ... --cleanup
+# Nodes are reachable as clab-netauto-r1/r2/r3 (used by inventory/frr-clab.yml through "docker exec").
+name: netauto
+topology:
+  kinds:
+    linux:
+      image: quay.io/frrouting/frr:10.4.5
+      binds:
+        - daemons:/etc/frr/daemons
+  nodes:
+    r1: {kind: linux}
+    r2: {kind: linux}
+    r3: {kind: linux}
+  links:
+    - endpoints: ["r1:eth1", "r2:eth1"]
+    - endpoints: ["r2:eth2", "r3:eth1"]
+    - endpoints: ["r1:eth2", "r3:eth2"]

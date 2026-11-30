@@ -1,5 +1,6 @@
 """Render the desired config for a device from a Jinja2 template."""
 from pathlib import Path
+
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 

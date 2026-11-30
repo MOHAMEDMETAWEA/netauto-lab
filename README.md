@@ -1,67 +1,98 @@
 # netauto-lab
 
-A small Python tool for network config automation. It renders device configs from templates, shows drift against what is running, audits against compliance rules, backs up configs and pushes only the missing lines.
+A network-automation platform in Python, built and tested against **real FRRouting routers**, not mocks.
 
-It ships with a **mock device**, so everything runs and is tested offline. A **Netmiko driver** is included for real Cisco IOS-style devices over SSH.
+It renders device configs from templates, pushes them to routers, detects drift, audits compliance, keeps change history with rollback, validates the network after a change (OSPF, BGP, routes), and exposes all of that through a REST API, a small web dashboard and Prometheus metrics. A GitOps workflow shows a dry-run diff on pull requests and applies on merge.
 
-## What it does
+![dashboard with drift on r3](docs/img/dashboard-drift.png)
 
-| Command | Purpose |
+## What is in it
+
+| Piece | What it does | Where |
+| --- | --- | --- |
+| Config engine | Jinja2 templates, hierarchical parser (interface, router bgp > address-family), diff, minimal push, prune | `netauto/configtools.py`, `templates/` |
+| Drivers | `exec` (FRR via vtysh), `netmiko` (SSH/telnet to IOS-style gear), `mock` (offline tests) | `netauto/drivers.py` |
+| Real lab | 3 FRR 10.4.5 routers, OSPF + iBGP, two ways to run: rootless Linux namespaces, or containerlab | `lab/local/frr-lab.sh`, `lab/frr/` |
+| Validation | OSPF neighbors Full, BGP Established, peer loopbacks routed | `netauto/validate.py` |
+| History | SQLite: snapshots, changes (diff, commands, status), compliance runs; rollback restores the pre-change snapshot | `netauto/store.py`, `netauto/service.py` |
+| API + dashboard | FastAPI: `/devices`, `/drift`, `/compliance`, `/push` (dry run unless `apply: true`), `/changes`, `/rollback`, `/validate`, `/metrics` | `netauto/api.py`, `netauto/web/index.html` |
+| Monitoring | Prometheus config, alert rules, Grafana dashboard JSON | `monitoring/` |
+| CI/CD | Lint + tests; network workflow with dry-run diff on PR and apply + validate on merge | `.github/workflows/` |
+| CLI | `render diff audit backup push validate` | `netauto/cli.py` |
+
+Design choices: dry run is the default everywhere. Missing template variables are errors. Pushing twice does nothing the second time (tested against the real routers). Write endpoints need `X-API-Key` when `NETAUTO_API_KEY` is set. Device passwords come from `NETAUTO_PASSWORD`, never from files.
+
+## Run it
+
+```bash
+pip install -r requirements.txt && pip install -e .
+pytest -q                                   # unit tests, no lab needed
+
+# Real FRR lab, no Docker or root needed (needs unprivileged user namespaces)
+lab/local/frr-lab.sh up                     # downloads the FRR image rootfs from quay.io on first run
+export NETAUTO_INVENTORY=inventory/frr-local.yml NETAUTO_RULES=inventory/compliance-frr.yml
+netauto diff -i $NETAUTO_INVENTORY          # real drift on empty routers
+netauto push -i $NETAUTO_INVENTORY --apply --prune
+netauto validate -i $NETAUTO_INVENTORY --wait 60
+uvicorn netauto.api:app --port 8099         # dashboard on http://127.0.0.1:8099/
+NETAUTO_LAB=1 pytest -q -m lab              # integration tests against the real routers
+demo/platform_demo.sh                       # the full scenario below (takes ~90 s)
+
+# Or with containerlab (needs Docker and root)
+sudo containerlab deploy -t lab/frr/topology.clab.yml
+NETAUTO_INVENTORY=inventory/frr-clab.yml netauto diff
+```
+
+## The demo scenario (real run)
+
+`demo/platform_session.txt` is the captured output of `demo/platform_demo.sh` on the three FRR routers:
+
+1. Fresh routers drift from the desired state. Dry run sends nothing.
+2. Apply through the API: 32 commands per router, recorded as changes 1 to 3.
+3. Validation passes: 2/2 OSPF neighbors Full and 2/2 BGP sessions Established on every router, all loopbacks routed.
+4. Someone edits r2 by hand (OSPF hello interval and a description). The API reports the drift.
+5. After the dead timer, validation fails on r1 and r2 (OSPF adjacency lost). This is the post-change check doing its job.
+6. Apply the desired state to r2 with prune. The adjacency recovers and validation passes.
+7. Roll back that change (restores the broken snapshot), then re-apply. History shows all six changes.
+
+![prometheus](docs/img/prometheus-graph.png)
+
+## What was tested, exactly
+
+| Area | Status |
 | --- | --- |
-| `netauto render` | Print the desired config from a Jinja2 template plus inventory variables |
-| `netauto diff` | Show running vs desired (exit code 1 if any device drifts) |
-| `netauto audit` | Check running configs against regex rules in `inventory/compliance.yml` |
-| `netauto backup` | Save running configs to timestamped files |
-| `netauto push` | Dry run by default. `--apply` sends only the missing lines. `--prune` also removes lines not in the desired config |
+| Config engine, store, API, auth, dry-run default, rollback (mock device) | 27 unit tests, pass, run in CI |
+| Push, idempotency, drift repair, convergence on 3 real FRR 10.4.5 routers (rootless lab) | 3 integration tests, run here, pass (30 passed in total with the lab up) |
+| Full demo scenario incl. OSPF failure and recovery, rollback | run here, output in `demo/platform_session.txt` |
+| FastAPI service and dashboard against the real lab | run here, screenshots in `docs/img/` |
+| Prometheus scraping `/metrics` | Prometheus 2.55.1 binary run here, target `up`, drift 0 to 1 seen in its query API |
+| Netmiko against a real Cisco IOS XE router, read-only | run earlier, see below |
+| Containerlab topology and `network.yml` workflow | see "CI status" below |
+| Grafana dashboard and `docker-compose.yml` | **not run** (no Docker here). The JSON is written for the metrics above but was never loaded into Grafana |
+| Netmiko `push --apply` to a real Cisco device | **not tested** |
+| More than 3 routers, BGP policy, multi-vendor | **not tested**, templates are FRR-only |
 
-Design choices:
-- Dry run is the default. Nothing changes a device without `--apply`.
-- Missing template variables are errors (`StrictUndefined`), not blank lines.
-- Pushing twice does nothing the second time (idempotent). A test checks this.
-- The SSH password is read from the `NETAUTO_PASSWORD` environment variable, never stored in files.
+## Honest limits
 
-## Quick start (offline, no devices needed)
-
-```bash
-git clone https://github.com/MOHAMEDMETAWEA/netauto-lab.git
-cd netauto-lab
-pip install -e ".[dev]"
-pytest -q
-./demo/run_demo.sh
-```
-
-`demo/demo_output.txt` is a captured run: two mock routers start with drifted configs (telnet on vty, a stale NTP server, a wrong domain). The demo shows the diff, the failed audit, a dry run, the applied push, then a clean diff and a passing audit.
-
-## Using real devices
-
-Edit `inventory/devices.yml`:
-
-```yaml
-devices:
-  r1:
-    host: 192.0.2.11        # your device
-    driver: netmiko
-    username: admin
-```
-
-```bash
-export NETAUTO_PASSWORD='...'
-netauto diff -d r1
-netauto push -d r1            # dry run first
-netauto push -d r1 --apply
-```
-
-See `lab/README.md` for ways to get a free practice lab.
+- The rootless lab is 3 FRR routers in Linux network namespaces on one machine. That is real FRR code and a real config path (vtysh), but no real links, no hardware, no scale.
+- Rollback restores the last snapshot taken before a change. It is not transactional: if a push fails halfway, the device can be in between, and the change is recorded as `failed`.
+- The parser handles the FRR/IOS indentation style used here. It is not a full grammar for every vendor feature.
+- No user accounts: the API has one shared key for writes, and reads are open. Do not expose it to the internet as is.
+- Sessions to routers are local exec (vtysh) or Netmiko. No NETCONF, gNMI or NAPALM.
+- `--prune` on FRR deletes whole `router ...` sections that are not desired and child lines that are not desired. It never deletes interfaces.
+- Validation checks are specific to this OSPF + iBGP design.
 
 ## Layout
 
 ```
-netauto/        package: cli, inventory, render, configtools, drivers, audit
-templates/      Jinja2 config templates
-inventory/      devices.yml and compliance.yml
-tests/          pytest suite (16 tests)
-lab/            practice-lab guide and the public RouteViews lab inventory
-demo/           demo script and captured output
+netauto/        engine, drivers, store, service, validate, api, web/
+templates/      ios_base.j2, frr_base.j2, routeviews_facts.j2
+inventory/      devices.yml (mock), frr-local.yml, frr-clab.yml, compliance*.yml
+lab/            local/ (rootless FRR lab), frr/ (containerlab), routeviews/ (public Cisco router), README
+monitoring/     prometheus.yml, alerts.yml, grafana/, docker-compose.yml
+demo/           platform_demo.sh + platform_session.txt, offline mock demo, RouteViews session
+docs/           ARCHITECTURE.md, screenshots
+tests/          unit tests and lab integration tests
 ```
 
 ## Tested against a real Cisco device (read-only)
@@ -78,23 +109,6 @@ What this found and fixed:
 - Backup files had no trailing newline.
 - The Netmiko driver could not do telnet, custom ports or timeouts, and had no way to protect shared devices. Added `port`, `timeout`, `config_command` and `read_only` inventory fields.
 - Errors from Netmiko (timeouts, auth) printed a traceback. They now print one line and exit 2.
-
-## Honest limits
-
-- **Not tested:** pushing configuration to any real device. The lab router is read-only, so `push --apply` was only proven to be refused. The mock device is the only place changes were applied.
-- **Not tested:** `show running-config` on a real device (the public router does not allow it). The real run used `show version | include ...` as the "config" source via `config_command`, so it checked version facts, not a full config.
-- SSH was not exercised, only telnet. The same Netmiko code path is used.
-- The mock device is a test double that understands only the commands this tool sends. It is not an IOS emulator.
-- The template and parser cover IOS-style `interface`, `line` and `router` sections, plus top-level lines. Other platforms and nested sections need more work.
-- `--prune` does not delete whole sections or interfaces.
-- The Cisco DevNet always-on sandbox was not used: Cisco now issues per-reservation credentials, which needs a DevNet account.
-
-## Ideas for next steps
-
-- NAPALM or Scrapli driver
-- Per-platform templates and a role system (access, distribution)
-- Parallel execution across many devices
-- Rollback from the latest backup
 
 ## License
 

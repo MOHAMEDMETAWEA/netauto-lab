@@ -1,12 +1,21 @@
-name: tests
-on: [push, pull_request]
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix: {python: ["3.10", "3.12"]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install -e ".[dev]"
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install -r requirements.txt
+      - run: ruff check .
       - run: pytest -q
+      - name: Render every template for every inventory (catches missing variables)
+        run: |
+          for inv in inventory/devices.yml inventory/frr-local.yml inventory/frr-clab.yml; do
+            python -m netauto.cli render -i "$inv" > /dev/null
+          done

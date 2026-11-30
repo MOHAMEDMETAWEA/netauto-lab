@@ -47,7 +47,7 @@ class MockDriver(BaseDriver):
         self.pairs = configtools.parse(self.path.read_text())
 
     def get_running_config(self):
-        lines, last = [], None
+        lines = []
         for parent, line in self.pairs:
             lines.append(line if not parent else " " + line)
         return "\n".join(lines) + "\n"

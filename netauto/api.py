@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from .service import Service, from_env
+from .service import from_env
 
 WEB = Path(__file__).parent / "web"
 
