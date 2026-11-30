@@ -18,12 +18,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt && pip install -e .
       - name: Lint and unit tests
         run: ruff check . && pytest -q
       - name: Install containerlab and start the FRR lab
         run: |
-          bash -c "$(curl -sL https://get.containerlab.dev)"
+          curl -fsSL https://get.containerlab.dev | sudo bash
+          containerlab version
           sudo containerlab deploy -t lab/frr/topology.clab.yml
           sleep 10
       - name: Dry-run diff (what this change would do)
