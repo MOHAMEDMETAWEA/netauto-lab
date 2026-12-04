@@ -1,6 +1,6 @@
 # netauto-lab
 
-A network-automation platform in Python, built and tested against **real FRRouting routers**, not mocks.
+A network-automation platform in Python, built and tested against **emulated FRR 10.4.5 routers (network namespaces on one machine)**, not mocks.
 
 It renders device configs from templates, pushes them to routers, detects drift, audits compliance, keeps change history with rollback, validates the network after a change (OSPF, BGP, routes), and exposes all of that through a REST API, a small web dashboard and Prometheus metrics. A GitOps workflow shows a dry-run diff on pull requests and applies on merge.
 
@@ -32,7 +32,7 @@ Design choices: dry run is the default everywhere. Missing template variables ar
 pip install -r requirements.txt && pip install -e .
 pytest -q                                   # unit tests, no lab needed
 
-# Real FRR lab, no Docker or root needed (needs unprivileged user namespaces)
+# Emulated FRR lab, no Docker or root needed (needs unprivileged user namespaces)
 lab/local/frr-lab.sh up                     # downloads the FRR image rootfs from quay.io on first run
 export NETAUTO_INVENTORY=inventory/frr-local.yml NETAUTO_RULES=inventory/compliance-frr.yml
 netauto diff -i $NETAUTO_INVENTORY          # real drift on empty routers
@@ -66,7 +66,7 @@ NETAUTO_INVENTORY=inventory/frr-clab.yml netauto diff
 | Area | Status |
 | --- | --- |
 | Config engine, store, API, auth, dry-run default, rollback (mock device) | 27 unit tests, pass, run in CI |
-| Push, idempotency, drift repair, convergence on 3 real FRR 10.4.5 routers (rootless lab) | 3 integration tests, run here, pass (30 passed in total with the lab up) |
+| Push, idempotency, drift repair, convergence on 3 emulated FRR 10.4.5 routers (network namespaces on one machine, rootless lab) | 3 integration tests, run here, pass (30 passed in total with the lab up) |
 | Full demo scenario incl. OSPF failure and recovery, rollback | run here, output in `demo/platform_session.txt` |
 | FastAPI service and dashboard against the real lab | run here, screenshots in `docs/img/` |
 | Prometheus scraping `/metrics` | Prometheus 2.55.1 binary run here, target `up`, drift 0 to 1 seen in its query API |
