@@ -1,7 +1,7 @@
 [project]
 name = "netauto-lab"
 version = "0.2.0"
-description = "Network automation platform: config rendering, drift detection, compliance, change history with rollback, post-change validation, FastAPI service and dashboard, tested against real FRR routers."
+description = "Network automation platform: config rendering, drift detection, compliance, change history with rollback, post-change validation, FastAPI service and dashboard, tested against emulated FRR routers (network namespaces on one machine)."
 requires-python = ">=3.9"
 dependencies = ["Jinja2>=3.0", "PyYAML>=5.4", "netmiko>=4.0"]
 [project.optional-dependencies]
